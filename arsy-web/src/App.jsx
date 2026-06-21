@@ -73,7 +73,7 @@ function Navbar({ onAdminClick }) {
           </a>
           <button onClick={onAdminClick}
             style={{ padding: "8px 18px", background: "#1e293b", color: "#fff", border: "none", borderRadius: "8px", fontWeight: "600", fontSize: "13px", cursor: "pointer", transition: "background 0.15s" }}
-            onMouseEnter={(e) => (e.target.style.background = "#334155")}
+            onMouseEnter={(e) => (e.target.style.background = "#dc2626")}
             onMouseLeave={(e) => (e.target.style.background = "#1e293b")}>
             Admin Panel
           </button>
