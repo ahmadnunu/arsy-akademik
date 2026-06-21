@@ -167,13 +167,17 @@ function Overview({ docs, sessions, tickets }) {
 }
 
 // ── KNOWLEDGE BASE ────────────────────────────────────────────
-function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, resetUploadState, fetchDocs }) {
+function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, renameDoc, resetUploadState, fetchDocs }) {
     const [title, setTitle] = useState("");
     const [content, setContent] = useState("");
-    const [tab, setTab] = useState("text"); // 'text' | 'pdf'
+    const [tab, setTab] = useState("text"); // 'text' | 'pdf' | 'batch'
     const [pdfFile, setPdfFile] = useState(null);
     const [pdfLoading, setPdfLoading] = useState(false);
     const [previewTitle, setPreviewTitle] = useState(null);
+
+    // Batch upload state
+    const [batchFiles, setBatchFiles] = useState([]); // [{file, name, status: 'pending'|'extracting'|'uploading'|'done'|'error', progress, total, error}]
+    const [batchRunning, setBatchRunning] = useState(false);
 
     const openPreview = (docTitle) => setPreviewTitle(docTitle);
 
@@ -200,12 +204,74 @@ function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, re
         catch (_) { }
     };
 
+    // ── Batch Upload Logic ──
+    const handleBatchSelect = (e) => {
+        const files = Array.from(e.target.files).filter(f => f.name.endsWith(".pdf"));
+        if (files.length === 0) return;
+        setBatchFiles(files.map(f => ({
+            file: f,
+            name: f.name.replace(".pdf", ""),
+            status: "pending",
+            progress: 0,
+            total: 0,
+            error: null,
+        })));
+    };
+
+    const removeBatchFile = (idx) => {
+        setBatchFiles(prev => prev.filter((_, i) => i !== idx));
+    };
+
+    const startBatchUpload = async () => {
+        if (batchRunning || batchFiles.length === 0) return;
+        setBatchRunning(true);
+
+        for (let i = 0; i < batchFiles.length; i++) {
+            const item = batchFiles[i];
+            if (item.status === "done") continue;
+
+            // Update status: extracting
+            setBatchFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: "extracting", error: null } : f));
+
+            try {
+                // Extract PDF text
+                const text = await extractPdfText(item.file);
+                if (!text.trim()) throw new Error("PDF kosong atau tidak bisa dibaca");
+
+                // Update status: uploading
+                setBatchFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: "uploading" } : f));
+
+                // Upload with progress
+                await uploadDocument(item.name, text, (current, total) => {
+                    setBatchFiles(prev => prev.map((f, idx) => idx === i ? { ...f, progress: current, total } : f));
+                }, "pdf", item.file);
+
+                // Done
+                setBatchFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: "done" } : f));
+            } catch (err) {
+                setBatchFiles(prev => prev.map((f, idx) => idx === i ? { ...f, status: "error", error: err.message || "Upload gagal" } : f));
+            }
+
+            // Delay antar file agar tidak kena rate limit
+            if (i < batchFiles.length - 1) {
+                await new Promise(r => setTimeout(r, 1000));
+            }
+        }
+
+        setBatchRunning(false);
+        fetchDocs();
+    };
+
+    const batchDone = batchFiles.filter(f => f.status === "done").length;
+    const batchErrors = batchFiles.filter(f => f.status === "error").length;
+    const batchTotal = batchFiles.length;
+
     return (
         <div>
             <h2 style={{ fontWeight: "800", fontSize: "22px", margin: "0 0 6px" }}>Knowledge Base</h2>
             <p style={{ color: "#64748b", fontSize: "13px", margin: "0 0 28px" }}>Upload dan kelola dokumen sumber Arsy</p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: "20px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: "20px", minWidth: 0 }}>
                 {/* Upload Panel */}
                 <div style={{ ...S.card, padding: "22px" }}>
                     <h3 style={{ fontWeight: "700", fontSize: "14px", margin: "0 0 18px", display: "flex", alignItems: "center", gap: "8px" }}>
@@ -214,70 +280,155 @@ function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, re
 
                     {/* Tab switcher */}
                     <div style={{ display: "flex", gap: "4px", background: "#f1f5f9", borderRadius: "9px", padding: "3px", marginBottom: "14px" }}>
-                        {["text", "pdf"].map(t => (
+                        {["text", "pdf", "batch"].map(t => (
                             <button key={t} onClick={() => setTab(t)} style={{ flex: 1, padding: "7px", borderRadius: "7px", border: "none", cursor: "pointer", fontWeight: "700", fontSize: "12px", background: tab === t ? "#fff" : "transparent", color: tab === t ? "#1e293b" : "#64748b", boxShadow: tab === t ? "0 1px 4px rgba(0,0,0,0.08)" : "none", transition: "all 0.15s", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
-                                {t === "text" ? <><IconEdit size={13} /> Teks</> : <><IconDocument size={13} /> Upload PDF</>}
+                                {t === "text" ? <><IconEdit size={13} /> Teks</> : t === "pdf" ? <><IconDocument size={13} /> PDF</> : <><IconDocument size={13} /> Batch</>}
                             </button>
                         ))}
                     </div>
 
-                    <label style={S.label}>Judul Dokumen</label>
-                    <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Panduan Akademik 2024" style={{ ...S.input, marginBottom: "12px" }} onFocus={focusStyle} onBlur={blurStyle} />
-
-                    {tab === "pdf" ? (
+                    {tab === "batch" ? (
+                        /* ── BATCH UPLOAD UI ── */
                         <div>
-                            <label style={S.label}>File PDF</label>
-                            <label style={{ display: "block", border: "2px dashed #e2e8f0", borderRadius: "9px", padding: "20px", textAlign: "center", cursor: "pointer", transition: "border-color 0.2s", marginBottom: "12px" }}
-                                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#b91c1c")}
+                            <label style={S.label}>Pilih Banyak PDF Sekaligus</label>
+                            <label style={{ display: "block", border: "2px dashed #e2e8f0", borderRadius: "9px", padding: "24px", textAlign: "center", cursor: batchRunning ? "not-allowed" : "pointer", transition: "border-color 0.2s", marginBottom: "14px", opacity: batchRunning ? 0.6 : 1 }}
+                                onMouseEnter={(e) => { if (!batchRunning) e.currentTarget.style.borderColor = "#b91c1c"; }}
                                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "#e2e8f0")}>
-                                <input type="file" accept=".pdf" onChange={handlePdfChange} style={{ display: "none" }} />
-                                {pdfLoading ? <div style={{ color: "#94a3b8", fontSize: "13px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><IconHourglass size={16} color="#94a3b8" /> Membaca PDF...</div>
-                                    : pdfFile ? <div style={{ color: "#16a34a", fontSize: "13px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><IconCheckCircle size={16} color="#16a34a" /> {pdfFile.name}</div>
-                                        : <div><div style={{ marginBottom: "6px", display: "flex", justifyContent: "center" }}><IconPaperclip size={24} color="#94a3b8" /></div><div style={{ color: "#64748b", fontSize: "13px" }}>Klik untuk pilih file PDF</div></div>}
+                                <input type="file" accept=".pdf" multiple onChange={handleBatchSelect} disabled={batchRunning} style={{ display: "none" }} />
+                                <div style={{ marginBottom: "6px", display: "flex", justifyContent: "center" }}><IconPaperclip size={24} color="#94a3b8" /></div>
+                                <div style={{ color: "#64748b", fontSize: "13px" }}>Klik untuk pilih banyak file PDF</div>
+                                <div style={{ color: "#94a3b8", fontSize: "11px", marginTop: "4px" }}>Maks 30 file sekaligus</div>
                             </label>
+
+                            {batchFiles.length > 0 && (
+                                <div>
+                                    {/* Summary */}
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                                        <span style={{ fontSize: "12px", fontWeight: "700", color: "#1e293b" }}>{batchTotal} file dipilih</span>
+                                        {batchDone > 0 && <span style={{ fontSize: "11px", color: "#16a34a", fontWeight: "600" }}>✓ {batchDone} selesai</span>}
+                                        {batchErrors > 0 && <span style={{ fontSize: "11px", color: "#dc2626", fontWeight: "600" }}>✗ {batchErrors} gagal</span>}
+                                    </div>
+
+                                    {/* File list */}
+                                    <div style={{ maxHeight: "280px", overflowY: "auto", border: "1px solid #e2e8f0", borderRadius: "9px", marginBottom: "14px" }}>
+                                        {batchFiles.map((bf, i) => (
+                                            <div key={i} style={{ padding: "10px 12px", borderBottom: i < batchFiles.length - 1 ? "1px solid #f1f5f9" : "none", display: "flex", alignItems: "center", gap: "10px", background: bf.status === "done" ? "#f0fdf4" : bf.status === "error" ? "#fef2f2" : "transparent" }}>
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{ fontSize: "12px", fontWeight: "600", color: "#1e293b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bf.name}</div>
+                                                    {bf.status === "extracting" && <div style={{ fontSize: "10px", color: "#d97706", marginTop: "3px" }}>⏳ Membaca PDF...</div>}
+                                                    {bf.status === "uploading" && (
+                                                        <div style={{ marginTop: "4px" }}>
+                                                            <div style={{ fontSize: "10px", color: "#64748b", marginBottom: "3px" }}>Chunk {bf.progress}/{bf.total}</div>
+                                                            <div style={{ height: "3px", background: "#f1f5f9", borderRadius: "99px", overflow: "hidden" }}>
+                                                                <div style={{ height: "100%", width: `${bf.total > 0 ? Math.round((bf.progress / bf.total) * 100) : 0}%`, background: "linear-gradient(90deg,#b91c1c,#ef4444)", borderRadius: "99px", transition: "width 0.3s" }} />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    {bf.status === "done" && <div style={{ fontSize: "10px", color: "#16a34a", marginTop: "3px" }}>✓ Selesai</div>}
+                                                    {bf.status === "error" && <div style={{ fontSize: "10px", color: "#dc2626", marginTop: "3px" }}>✗ {bf.error}</div>}
+                                                </div>
+                                                {bf.status === "pending" && !batchRunning && (
+                                                    <button onClick={() => removeBatchFile(i)} style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", fontSize: "14px", padding: "2px 6px" }}
+                                                        onMouseEnter={(e) => (e.target.style.color = "#dc2626")}
+                                                        onMouseLeave={(e) => (e.target.style.color = "#94a3b8")}>×</button>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Overall progress */}
+                                    {batchRunning && (
+                                        <div style={{ marginBottom: "12px" }}>
+                                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748b", marginBottom: "5px" }}>
+                                                <span>File {batchDone + 1}/{batchTotal}</span>
+                                                <span>{Math.round((batchDone / batchTotal) * 100)}%</span>
+                                            </div>
+                                            <div style={{ height: "5px", background: "#f1f5f9", borderRadius: "99px", overflow: "hidden" }}>
+                                                <div style={{ height: "100%", width: `${Math.round((batchDone / batchTotal) * 100)}%`, background: "linear-gradient(90deg,#1e293b,#475569)", borderRadius: "99px", transition: "width 0.3s" }} />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <button onClick={startBatchUpload} disabled={batchRunning || batchFiles.every(f => f.status === "done")}
+                                        style={{ ...S.btn(batchRunning || batchFiles.every(f => f.status === "done") ? "#94a3b8" : "#1e293b"), width: "100%", padding: "12px", cursor: batchRunning ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+                                        {batchRunning ? (
+                                            <><IconHourglass size={14} color="#fff" /> Memproses... {batchDone}/{batchTotal}</>
+                                        ) : batchFiles.every(f => f.status === "done") ? (
+                                            <><IconCheckCircle size={14} color="#fff" /> Semua Selesai!</>
+                                        ) : (
+                                            <><IconZap size={14} color="#fff" /> Upload {batchTotal} Dokumen</>
+                                        )}
+                                    </button>
+
+                                    {!batchRunning && batchFiles.some(f => f.status === "done") && (
+                                        <button onClick={() => setBatchFiles([])} style={{ ...S.btn("#64748b"), width: "100%", padding: "10px", marginTop: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: "12px" }}>
+                                            <IconRefresh size={13} color="#fff" /> Reset & Upload Lagi
+                                        </button>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     ) : (
-                        <div>
-                            <label style={S.label}>Konten Dokumen</label>
-                            <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Paste teks dokumen di sini..." style={{ ...S.input, height: "150px", resize: "vertical", lineHeight: "1.6", marginBottom: "12px" }} onFocus={focusStyle} onBlur={blurStyle} />
-                        </div>
-                    )}
+                        /* ── SINGLE UPLOAD UI (text / pdf) ── */
+                        <>
+                            <label style={S.label}>Judul Dokumen</label>
+                            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Panduan Akademik 2024" style={{ ...S.input, marginBottom: "12px" }} onFocus={focusStyle} onBlur={blurStyle} />
 
-                    {uploadState.isUploading && (
-                        <div style={{ marginBottom: "12px" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748b", marginBottom: "5px" }}>
-                                <span>Chunk {uploadState.progress}/{uploadState.total}</span><span>{progressPct}%</span>
-                            </div>
-                            <div style={{ height: "5px", background: "#f1f5f9", borderRadius: "99px", overflow: "hidden" }}>
-                                <div style={{ height: "100%", width: `${progressPct}%`, background: "linear-gradient(90deg,#b91c1c,#ef4444)", borderRadius: "99px", transition: "width 0.3s" }} />
-                            </div>
-                        </div>
-                    )}
-                    {uploadState.success && (
-                        <div style={{ marginBottom: "12px", padding: "8px 12px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", fontSize: "12px", color: "#16a34a", display: "flex", alignItems: "center", gap: "6px" }}>
-                            <IconCheckCircle size={14} color="#16a34a" /> Berhasil diupload!
-                        </div>
-                    )}
-                    {uploadState.error && (
-                        <div style={{ marginBottom: "12px", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", fontSize: "12px", color: "#dc2626", display: "flex", alignItems: "center", gap: "6px" }}>
-                            <IconXCircle size={14} color="#dc2626" /> {uploadState.error}
-                        </div>
-                    )}
+                            {tab === "pdf" ? (
+                                <div>
+                                    <label style={S.label}>File PDF</label>
+                                    <label style={{ display: "block", border: "2px dashed #e2e8f0", borderRadius: "9px", padding: "20px", textAlign: "center", cursor: "pointer", transition: "border-color 0.2s", marginBottom: "12px" }}
+                                        onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#b91c1c")}
+                                        onMouseLeave={(e) => (e.currentTarget.style.borderColor = "#e2e8f0")}>
+                                        <input type="file" accept=".pdf" onChange={handlePdfChange} style={{ display: "none" }} />
+                                        {pdfLoading ? <div style={{ color: "#94a3b8", fontSize: "13px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><IconHourglass size={16} color="#94a3b8" /> Membaca PDF...</div>
+                                            : pdfFile ? <div style={{ color: "#16a34a", fontSize: "13px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><IconCheckCircle size={16} color="#16a34a" /> {pdfFile.name}</div>
+                                                : <div><div style={{ marginBottom: "6px", display: "flex", justifyContent: "center" }}><IconPaperclip size={24} color="#94a3b8" /></div><div style={{ color: "#64748b", fontSize: "13px" }}>Klik untuk pilih file PDF</div></div>}
+                                    </label>
+                                </div>
+                            ) : (
+                                <div>
+                                    <label style={S.label}>Konten Dokumen</label>
+                                    <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Paste teks dokumen di sini..." style={{ ...S.input, height: "150px", resize: "vertical", lineHeight: "1.6", marginBottom: "12px" }} onFocus={focusStyle} onBlur={blurStyle} />
+                                </div>
+                            )}
 
-                    {content && <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "10px" }}>~{Math.ceil(content.length / 800)} chunks · {content.length.toLocaleString()} karakter</div>}
+                            {uploadState.isUploading && (
+                                <div style={{ marginBottom: "12px" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748b", marginBottom: "5px" }}>
+                                        <span>Chunk {uploadState.progress}/{uploadState.total}</span><span>{progressPct}%</span>
+                                    </div>
+                                    <div style={{ height: "5px", background: "#f1f5f9", borderRadius: "99px", overflow: "hidden" }}>
+                                        <div style={{ height: "100%", width: `${progressPct}%`, background: "linear-gradient(90deg,#b91c1c,#ef4444)", borderRadius: "99px", transition: "width 0.3s" }} />
+                                    </div>
+                                </div>
+                            )}
+                            {uploadState.success && (
+                                <div style={{ marginBottom: "12px", padding: "8px 12px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", fontSize: "12px", color: "#16a34a", display: "flex", alignItems: "center", gap: "6px" }}>
+                                    <IconCheckCircle size={14} color="#16a34a" /> Berhasil diupload!
+                                </div>
+                            )}
+                            {uploadState.error && (
+                                <div style={{ marginBottom: "12px", padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", fontSize: "12px", color: "#dc2626", display: "flex", alignItems: "center", gap: "6px" }}>
+                                    <IconXCircle size={14} color="#dc2626" /> {uploadState.error}
+                                </div>
+                            )}
 
-                    <button onClick={handleSubmit} disabled={uploadState.isUploading || !title.trim() || !content.trim()}
-                        style={{ ...S.btn(uploadState.isUploading || !title.trim() || !content.trim() ? "#94a3b8" : "#1e293b"), width: "100%", padding: "12px", cursor: uploadState.isUploading ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                        {uploadState.isUploading ? (
-                            <><IconHourglass size={14} color="#fff" /> Embedding... {progressPct}%</>
-                        ) : (
-                            <><IconZap size={14} color="#fff" /> Embed & Simpan</>
-                        )}
-                    </button>
+                            {content && <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "10px" }}>~{Math.ceil(content.length / 800)} chunks · {content.length.toLocaleString()} karakter</div>}
+
+                            <button onClick={handleSubmit} disabled={uploadState.isUploading || !title.trim() || !content.trim()}
+                                style={{ ...S.btn(uploadState.isUploading || !title.trim() || !content.trim() ? "#94a3b8" : "#1e293b"), width: "100%", padding: "12px", cursor: uploadState.isUploading ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+                                {uploadState.isUploading ? (
+                                    <><IconHourglass size={14} color="#fff" /> Embedding... {progressPct}%</>
+                                ) : (
+                                    <><IconZap size={14} color="#fff" /> Embed & Simpan</>
+                                )}
+                            </button>
+                        </>
+                    )}
                 </div>
-
                 {/* Docs Table */}
-                <div style={{ ...S.card, overflow: "hidden" }}>
+                <div style={{ ...S.card, overflow: "hidden", minWidth: 0 }}>
                     <div style={{ padding: "18px 20px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <h3 style={{ fontWeight: "700", fontSize: "14px", margin: 0 }}>Document Library</h3>
                         <span style={{ background: "#f1f5f9", color: "#64748b", borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: "700" }}>{docs.length} dokumen</span>
@@ -290,18 +441,22 @@ function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, re
                             <div style={{ color: "#64748b", fontSize: "13px" }}>Belum ada dokumen. Upload dulu!</div>
                         </div>
                     ) : (
-                        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                        <div style={{ overflowX: "auto" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
                             <thead>
                                 <tr style={{ background: "#f8fafc" }}>
-                                    {["Judul", "Tipe", "Chunks", "Tanggal", "Aksi"].map(h => (
-                                        <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase" }}>{h}</th>
-                                    ))}
+                                    <th style={{ padding: "10px 12px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase", width: "45%" }}>Judul</th>
+                                    <th style={{ padding: "10px 8px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase", width: "12%" }}>Tipe</th>
+                                    <th style={{ padding: "10px 8px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase", width: "13%" }}>Chunks</th>
+                                    <th style={{ padding: "10px 8px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase", width: "15%" }}>Tanggal</th>
+                                    <th style={{ padding: "10px 8px", textAlign: "left", fontSize: "10px", fontWeight: "700", color: "#64748b", letterSpacing: "0.5px", textTransform: "uppercase", width: "15%" }}>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {docs.map(doc => <DocRow key={doc.title} doc={doc} onDelete={deleteDoc} onPreview={openPreview} />)}
+                                {docs.map(doc => <DocRow key={doc.title} doc={doc} onDelete={deleteDoc} onRename={renameDoc} onPreview={openPreview} />)}
                             </tbody>
                         </table>
+                        </div>
                     )}
                 </div>
             </div>
@@ -310,37 +465,81 @@ function KnowledgeBase({ docs, isLoadingDocs, uploadState, upload, deleteDoc, re
     );
 }
 
-function DocRow({ doc, onDelete, onPreview }) {
+function DocRow({ doc, onDelete, onRename, onPreview }) {
     const [confirming, setConfirming] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [newTitle, setNewTitle] = useState(doc.title);
+    const [saving, setSaving] = useState(false);
+
+    const handleSave = async () => {
+        const trimmed = newTitle.trim();
+        if (!trimmed || trimmed === doc.title) { setEditing(false); return; }
+        setSaving(true);
+        try {
+            await onRename(doc.title, trimmed);
+            setEditing(false);
+        } catch (_) {
+            alert("Gagal mengubah nama dokumen.");
+        } finally { setSaving(false); }
+    };
+
+    const handleKeyDown = (e) => {
+        if (e.key === "Enter") handleSave();
+        if (e.key === "Escape") { setNewTitle(doc.title); setEditing(false); }
+    };
+
     return (
         <tr style={{ borderBottom: "1px solid #f1f5f9" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-            <td style={{ padding: "12px 16px", fontSize: "13px", fontWeight: "600" }}>
-                <button onClick={() => onPreview?.(doc.title)}
-                    style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", padding: 0, fontSize: "13px", fontWeight: "600", color: "#1e293b", textAlign: "left" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = "#b91c1c")}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = "#1e293b")}>
-                    <IconDocument size={14} color="#64748b" /> {doc.title}
-                </button>
+            <td style={{ padding: "12px 12px", fontSize: "13px", fontWeight: "600", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {editing ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onKeyDown={handleKeyDown} autoFocus
+                            style={{ flex: 1, padding: "5px 8px", border: "1.5px solid #b91c1c", borderRadius: "6px", fontSize: "12px", outline: "none", fontFamily: "inherit", minWidth: 0 }} />
+                        <button onClick={handleSave} disabled={saving}
+                            style={{ padding: "4px 8px", background: "#1e293b", color: "#fff", border: "none", borderRadius: "6px", fontSize: "10px", cursor: "pointer", fontWeight: "700", whiteSpace: "nowrap" }}>
+                            {saving ? "..." : "Simpan"}
+                        </button>
+                        <button onClick={() => { setNewTitle(doc.title); setEditing(false); }}
+                            style={{ padding: "4px 8px", background: "#f8fafc", color: "#64748b", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "10px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                            Batal
+                        </button>
+                    </div>
+                ) : (
+                    <button onClick={() => onPreview?.(doc.title)}
+                        style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", padding: 0, fontSize: "13px", fontWeight: "600", color: "#1e293b", textAlign: "left", maxWidth: "100%", overflow: "hidden" }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = "#b91c1c")}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = "#1e293b")}>
+                        <IconDocument size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{doc.title}</span>
+                    </button>
+                )}
             </td>
-            <td style={{ padding: "12px 16px" }}>
+            <td style={{ padding: "12px 8px" }}>
                 <span style={{ background: "#f0f9ff", color: "#0284c7", borderRadius: "20px", padding: "2px 8px", fontSize: "10px", fontWeight: "700" }}>{(doc.file_type || "text").toUpperCase()}</span>
             </td>
-            <td style={{ padding: "12px 16px", fontSize: "12px", color: "#64748b" }}>{doc.chunk_count}</td>
-            <td style={{ padding: "12px 16px", fontSize: "11px", color: "#94a3b8" }}>{doc.created_at ? new Date(doc.created_at).toLocaleDateString("id-ID") : "-"}</td>
-            <td style={{ padding: "12px 16px" }}>
+            <td style={{ padding: "12px 8px", fontSize: "12px", color: "#64748b" }}>{doc.chunk_count}</td>
+            <td style={{ padding: "12px 8px", fontSize: "11px", color: "#94a3b8" }}>{doc.created_at ? new Date(doc.created_at).toLocaleDateString("id-ID") : "-"}</td>
+            <td style={{ padding: "12px 8px" }}>
                 {confirming ? (
-                    <div style={{ display: "flex", gap: "5px" }}>
+                    <div style={{ display: "flex", gap: "4px" }}>
                         <button onClick={() => { onDelete(doc.title); setConfirming(false); }} style={{ padding: "4px 8px", background: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca", borderRadius: "6px", fontSize: "11px", cursor: "pointer", fontWeight: "600" }}>Hapus</button>
                         <button onClick={() => setConfirming(false)} style={{ padding: "4px 8px", background: "#f8fafc", color: "#64748b", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "11px", cursor: "pointer" }}>Batal</button>
                     </div>
                 ) : (
-                    <button onClick={() => setConfirming(true)} style={{ padding: "4px 10px", background: "transparent", color: "#94a3b8", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "11px", cursor: "pointer" }}
-                        onMouseEnter={(e) => { e.target.style.background = "#fef2f2"; e.target.style.color = "#dc2626"; e.target.style.borderColor = "#fecaca"; }}
-                        onMouseLeave={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#94a3b8"; e.target.style.borderColor = "#e2e8f0"; }}>
-                        Hapus
-                    </button>
+                    <div style={{ display: "flex", gap: "4px" }}>
+                        <button onClick={() => { setNewTitle(doc.title); setEditing(true); }} style={{ padding: "4px 8px", background: "transparent", color: "#94a3b8", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "11px", cursor: "pointer", display: "flex", alignItems: "center", gap: "3px" }}
+                            onMouseEnter={(e) => { e.currentTarget.style.background = "#f0f9ff"; e.currentTarget.style.color = "#0284c7"; e.currentTarget.style.borderColor = "#93c5fd"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#94a3b8"; e.currentTarget.style.borderColor = "#e2e8f0"; }}>
+                            <IconEdit size={11} /> Edit
+                        </button>
+                        <button onClick={() => setConfirming(true)} style={{ padding: "4px 8px", background: "transparent", color: "#94a3b8", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "11px", cursor: "pointer" }}
+                            onMouseEnter={(e) => { e.currentTarget.style.background = "#fef2f2"; e.currentTarget.style.color = "#dc2626"; e.currentTarget.style.borderColor = "#fecaca"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#94a3b8"; e.currentTarget.style.borderColor = "#e2e8f0"; }}>
+                            Hapus
+                        </button>
+                    </div>
                 )}
             </td>
         </tr>
@@ -707,7 +906,7 @@ function BotSettings() {
 export function AdminPage({ onBack }) {
     const [isLoggedIn, setIsLoggedIn] = useState(() => sessionStorage.getItem("arsy_admin") === "1");
     const [activeSection, setActiveSection] = useState("overview");
-    const { docs, sessions, isLoadingDocs, uploadState, upload, deleteDoc, resetUploadState, fetchDocs } = useAdmin();
+    const { docs, sessions, isLoadingDocs, uploadState, upload, deleteDoc, renameDoc, resetUploadState, fetchDocs } = useAdmin();
     const [tickets, setTickets] = useState([]);
 
     useEffect(() => {
@@ -724,7 +923,7 @@ export function AdminPage({ onBack }) {
     const renderSection = () => {
         switch (activeSection) {
             case "overview": return <Overview docs={docs} sessions={sessions} tickets={tickets} />;
-            case "knowledge": return <KnowledgeBase docs={docs} isLoadingDocs={isLoadingDocs} uploadState={uploadState} upload={upload} deleteDoc={deleteDoc} resetUploadState={resetUploadState} fetchDocs={fetchDocs} />;
+            case "knowledge": return <KnowledgeBase docs={docs} isLoadingDocs={isLoadingDocs} uploadState={uploadState} upload={upload} deleteDoc={deleteDoc} renameDoc={renameDoc} resetUploadState={resetUploadState} fetchDocs={fetchDocs} />;
             case "history": return <ChatHistory sessions={sessions} />;
             case "tickets": return <ServiceCenter />;
             case "botsettings": return <BotSettings />;

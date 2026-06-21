@@ -1,7 +1,7 @@
 // src/hooks/useAdmin.js
 import { useState, useCallback, useEffect } from "react";
 import { uploadDocument } from "../lib/rag";
-import { getDocumentStats, deleteDocumentByTitle, getAllSessions } from "../lib/supabase";
+import { getDocumentStats, deleteDocumentByTitle, renameDocumentTitle, getAllSessions } from "../lib/supabase";
 
 export function useAdmin() {
     const [docs, setDocs] = useState([]);
@@ -46,9 +46,14 @@ export function useAdmin() {
         catch (err) { console.error("deleteDoc:", err); }
     }, [fetchDocs]);
 
+    const renameDoc = useCallback(async (oldTitle, newTitle) => {
+        try { await renameDocumentTitle(oldTitle, newTitle); await fetchDocs(); }
+        catch (err) { console.error("renameDoc:", err); throw err; }
+    }, [fetchDocs]);
+
     const resetUploadState = useCallback(() => {
         setUploadState({ isUploading: false, progress: 0, total: 0, error: null, success: false });
     }, []);
 
-    return { docs, sessions, isLoadingDocs, uploadState, upload, deleteDoc, resetUploadState, fetchDocs, fetchSessions };
+    return { docs, sessions, isLoadingDocs, uploadState, upload, deleteDoc, renameDoc, resetUploadState, fetchDocs, fetchSessions };
 }

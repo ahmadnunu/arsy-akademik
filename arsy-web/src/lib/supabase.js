@@ -28,6 +28,25 @@ export async function uploadFileToStorage(file, title) {
     return data?.publicUrl || null;
 }
 
+// ── Paginated fetch helper ─────────────────────────────────
+// Supabase returns max 1000 rows per query. This fetches ALL rows.
+async function fetchAllRows(table, selectColumns = "*") {
+    const PAGE_SIZE = 1000;
+    let allData = [];
+    let from = 0;
+    while (true) {
+        const { data, error } = await supabase
+            .from(table)
+            .select(selectColumns)
+            .range(from, from + PAGE_SIZE - 1);
+        if (error) throw new Error(`fetchAllRows(${table}): ${error.message}`);
+        allData = allData.concat(data ?? []);
+        if (!data || data.length < PAGE_SIZE) break; // last page
+        from += PAGE_SIZE;
+    }
+    return allData;
+}
+
 // ── Documents ──────────────────────────────────────────────
 // Schema: documents(id, content, metadata jsonb, embedding vector)
 // title dan file_type disimpan di dalam metadata jsonb
@@ -39,13 +58,10 @@ export async function insertChunk({ title, content, embedding, metadata = {}, fi
 }
 
 export async function deleteDocumentByTitle(title) {
-    // Ambil semua dokumen, filter yang metadata->title = title
-    const { data, error: fetchErr } = await supabase
-        .from("documents")
-        .select("id, metadata");
-    if (fetchErr) throw new Error(`deleteDoc fetch: ${fetchErr.message}`);
+    // Ambil semua dokumen (paginated), filter yang metadata->title = title
+    const data = await fetchAllRows("documents", "id, metadata");
 
-    const idsToDelete = (data ?? [])
+    const idsToDelete = data
         .filter(d => d.metadata?.title === title)
         .map(d => d.id);
 
@@ -59,14 +75,11 @@ export async function deleteDocumentByTitle(title) {
 }
 
 export async function getDocumentStats() {
-    const { data, error } = await supabase
-        .from("documents")
-        .select("id, metadata");
-    if (error) throw new Error(`getDocumentStats: ${error.message}`);
+    const data = await fetchAllRows("documents", "id, metadata");
 
     // Group by metadata.title
     const grouped = {};
-    for (const doc of (data ?? [])) {
+    for (const doc of data) {
         const title = doc.metadata?.title || "Untitled";
         if (!grouped[title]) {
             grouped[title] = {
@@ -79,6 +92,22 @@ export async function getDocumentStats() {
         grouped[title].chunk_count++;
     }
     return Object.values(grouped);
+}
+
+export async function renameDocumentTitle(oldTitle, newTitle) {
+    const data = await fetchAllRows("documents", "id, metadata");
+    const toUpdate = data.filter(d => d.metadata?.title === oldTitle);
+    if (toUpdate.length === 0) return;
+
+    // Update each chunk's metadata.title
+    for (const doc of toUpdate) {
+        const newMetadata = { ...doc.metadata, title: newTitle };
+        const { error } = await supabase
+            .from("documents")
+            .update({ metadata: newMetadata })
+            .eq("id", doc.id);
+        if (error) throw new Error(`renameDoc: ${error.message}`);
+    }
 }
 
 export async function matchDocuments(queryEmbedding, { threshold = 0.35, count = 4 } = {}) {
@@ -115,37 +144,45 @@ export async function matchDocuments(queryEmbedding, { threshold = 0.35, count =
     }));
 }
 
-// Pencarian berdasarkan judul dokumen (fuzzy match)
+// Pencarian berdasarkan judul dokumen (fuzzy match - minimal 50% kata cocok)
 export async function searchDocumentsByTitle(query) {
-    const { data, error } = await supabase
-        .from("documents")
-        .select("id, content, metadata");
-    if (error) return [];
+    let data;
+    try {
+        data = await fetchAllRows("documents", "id, content, metadata");
+    } catch (_) { return []; }
 
     const queryLower = query.toLowerCase();
+    // Kata-kata umum yang diabaikan saat matching
+    const stopWords = new Set(["yang", "dan", "atau", "ini", "itu", "ada", "minta", "mau", "bisa", "dong", "aku", "saya", "halo", "dokumen", "file", "tolong", "cari", "universitas", "university", "telkom"]);
+
     return (data ?? [])
-        .filter(d => {
+        .map(d => {
             const title = (d.metadata?.title || "").toLowerCase();
-            // Cek apakah kata-kata dari judul ada di query
-            const titleWords = title.split(/\s+/).filter(w => w.length > 2);
-            return titleWords.some(w => queryLower.includes(w)) || queryLower.includes(title);
+            const titleWords = title.split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w));
+            if (titleWords.length === 0) return null;
+
+            // Hitung berapa kata judul yang cocok di query
+            const matchedWords = titleWords.filter(w => queryLower.includes(w));
+            const matchRatio = matchedWords.length / titleWords.length;
+
+            // Minimal 50% kata judul harus cocok
+            if (matchRatio < 0.5) return null;
+
+            return {
+                id: d.id,
+                content: d.content,
+                metadata: d.metadata || {},
+                title: d.metadata?.title || "Dokumen",
+                similarity: Math.min(0.9, 0.5 + matchRatio * 0.4),
+            };
         })
-        .map(d => ({
-            id: d.id,
-            content: d.content,
-            metadata: d.metadata || {},
-            title: d.metadata?.title || "Dokumen",
-            similarity: 0.8,
-        }));
+        .filter(Boolean);
 }
 
 export async function getDocumentChunks(title) {
-    const { data, error } = await supabase
-        .from("documents")
-        .select("id, content, metadata");
-    if (error) throw new Error(`getDocumentChunks: ${error.message}`);
+    const data = await fetchAllRows("documents", "id, content, metadata");
 
-    return (data ?? [])
+    return data
         .filter(d => d.metadata?.title === title)
         .sort((a, b) => (a.metadata?.chunkIndex ?? 0) - (b.metadata?.chunkIndex ?? 0))
         .map(d => d.content);

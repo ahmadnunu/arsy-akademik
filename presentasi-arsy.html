@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presentasi Arsy - Chatbot Akademik SSC TUS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --red-600: #b91c1c;
+            --red-700: #991b1b;
+            --red-800: #7f1d1d;
+            --red-100: #fee2e2;
+            --red-50: #fef2f2;
+            --slate-900: #0f172a;
+            --slate-800: #1e293b;
+            --slate-700: #334155;
+            --slate-600: #475569;
+            --slate-500: #64748b;
+            --slate-400: #94a3b8;
+            --slate-300: #cbd5e1;
+            --slate-200: #e2e8f0;
+            --slate-100: #f1f5f9;
+            --slate-50: #f8fafc;
+            --green-500: #22c55e;
+            --blue-500: #0284c7;
+            --amber-500: #d97706;
+            --purple-500: #9333ea;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--slate-900);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Slide Container ─────────────────────── */
+        .presentation {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 60px 80px;
+            opacity: 0;
+            transform: translateX(60px);
+            transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .slide.active {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+
+        .slide.prev {
+            opacity: 0;
+            transform: translateX(-60px);
+        }
+
+        /* ── Backgrounds ─────────────────────────── */
+        .bg-dark { background: linear-gradient(135deg, var(--slate-900) 0%, #020617 100%); }
+        .bg-red { background: linear-gradient(135deg, var(--red-600) 0%, var(--red-800) 100%); }
+        .bg-light { background: linear-gradient(135deg, var(--slate-50) 0%, #fff 100%); color: var(--slate-800); }
+        .bg-gradient { background: linear-gradient(135deg, var(--slate-900) 0%, var(--red-800) 50%, var(--slate-900) 100%); }
+
+        /* Animated bg circles */
+        .bg-circles {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .bg-circles .circle {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.06;
+        }
+        .bg-circles .c1 { width: 600px; height: 600px; background: var(--red-600); top: -200px; right: -150px; }
+        .bg-circles .c2 { width: 400px; height: 400px; background: var(--red-600); bottom: -100px; left: -100px; }
+        .bg-circles .c3 { width: 300px; height: 300px; background: var(--blue-500); top: 50%; left: 60%; }
+
+        /* ── Typography ──────────────────────────── */
+        .slide-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 16px;
+            border-radius: 50px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+        .badge-red { background: rgba(185, 28, 28, 0.15); color: #fca5a5; border: 1px solid rgba(185, 28, 28, 0.3); }
+        .badge-blue { background: rgba(2, 132, 199, 0.15); color: #7dd3fc; border: 1px solid rgba(2, 132, 199, 0.3); }
+        .badge-green { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+        .badge-amber { background: rgba(217, 119, 6, 0.15); color: #fcd34d; border: 1px solid rgba(217, 119, 6, 0.3); }
+        .badge-purple { background: rgba(147, 51, 234, 0.15); color: #c4b5fd; border: 1px solid rgba(147, 51, 234, 0.3); }
+        .badge-white { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.9); border: 1px solid rgba(255,255,255,0.2); }
+
+        .bg-light .badge-red { background: var(--red-50); color: var(--red-600); border-color: var(--red-100); }
+        .bg-light .badge-blue { background: #f0f9ff; color: var(--blue-500); border-color: #bae6fd; }
+        .bg-light .badge-green { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
+        .bg-light .badge-amber { background: #fffbeb; color: var(--amber-500); border-color: #fde68a; }
+
+        .slide-title {
+            font-size: clamp(36px, 4vw, 56px);
+            font-weight: 900;
+            line-height: 1.1;
+            letter-spacing: -1.5px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .slide-subtitle {
+            font-size: 18px;
+            font-weight: 400;
+            line-height: 1.6;
+            max-width: 700px;
+            text-align: center;
+            opacity: 0.7;
+        }
+
+        .bg-light .slide-subtitle { color: var(--slate-500); }
+
+        .section-title {
+            font-size: clamp(28px, 3vw, 42px);
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 12px;
+        }
+
+        .section-desc {
+            font-size: 15px;
+            line-height: 1.7;
+            opacity: 0.65;
+            max-width: 600px;
+            margin-bottom: 40px;
+        }
+
+        .text-red { color: #fca5a5; }
+        .bg-light .text-red { color: var(--red-600); }
+        .text-center { text-align: center; }
+
+        .highlight {
+            background: linear-gradient(135deg, var(--red-600), #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .bg-light .highlight {
+            background: linear-gradient(135deg, var(--red-600), var(--red-800));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ── Cards ────────────────────────────────── */
+        .card-grid {
+            display: grid;
+            gap: 16px;
+            width: 100%;
+            max-width: 1100px;
+        }
+        .grid-2 { grid-template-columns: repeat(2, 1fr); }
+        .grid-3 { grid-template-columns: repeat(3, 1fr); }
+        .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 28px;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(185, 28, 28, 0.3);
+        }
+
+        .bg-light .card {
+            background: #fff;
+            border-color: var(--slate-200);
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+        }
+        .bg-light .card:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            border-color: var(--red-600);
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 22px;
+        }
+
+        .card h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .card p {
+            font-size: 13px;
+            line-height: 1.6;
+            opacity: 0.65;
+        }
+
+        /* ── Problem Cards ────────────────────────── */
+        .problem-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px;
+            padding: 24px 28px;
+            display: flex;
+            align-items: flex-start;
+            gap: 18px;
+            margin-bottom: 14px;
+            max-width: 800px;
+            width: 100%;
+        }
+        .problem-num {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: rgba(185,28,28,0.2);
+            color: #fca5a5;
+            font-weight: 900;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .problem-card h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .problem-card p {
+            font-size: 13px;
+            opacity: 0.6;
+            line-height: 1.5;
+        }
+
+        /* ── Pipeline ─────────────────────────────── */
+        .pipeline {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            max-width: 1100px;
+            width: 100%;
+        }
+        .pipeline-step {
+            flex: 1;
+            text-align: center;
+            padding: 0 12px;
+            position: relative;
+        }
+        .pipeline-icon {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            margin: 0 auto 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+        }
+        .pipeline-step h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .pipeline-step p {
+            font-size: 11px;
+            opacity: 0.55;
+            line-height: 1.5;
+        }
+        .pipeline-arrow {
+            font-size: 24px;
+            color: rgba(255,255,255,0.2);
+            flex-shrink: 0;
+            margin: 0 -4px;
+        }
+        .bg-light .pipeline-arrow { color: var(--slate-300); }
+
+        /* ── Tech Stack ───────────────────────────── */
+        .tech-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            margin: 4px;
+            border: 1px solid;
+        }
+
+        /* ── Table ────────────────────────────────── */
+        .slide-table {
+            width: 100%;
+            max-width: 900px;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .slide-table th {
+            background: rgba(185,28,28,0.12);
+            color: #fca5a5;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .slide-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            vertical-align: top;
+        }
+        .bg-light .slide-table th { background: var(--red-50); color: var(--red-600); }
+        .bg-light .slide-table td { border-bottom-color: var(--slate-100); }
+
+        /* ── Flowchart ────────────────────────────── */
+        .flow-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            max-width: 500px;
+        }
+        .flow-box {
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 13px;
+            text-align: center;
+            width: 100%;
+            max-width: 380px;
+            border: 1px solid;
+        }
+        .flow-arrow-down {
+            font-size: 18px;
+            opacity: 0.4;
+        }
+        .flow-branch {
+            display: flex;
+            gap: 24px;
+            align-items: flex-start;
+        }
+
+        /* ── Two Column Layout ────────────────────── */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            max-width: 1100px;
+            width: 100%;
+            align-items: center;
+        }
+        .two-col-wide {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 40px;
+            max-width: 1100px;
+            width: 100%;
+            align-items: start;
+        }
+
+        /* ── Full width section ───────────────────── */
+        .full-width {
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        /* ── List ─────────────────────────────────── */
+        .check-list {
+            list-style: none;
+            padding: 0;
+        }
+        .check-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 0;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .check-list li::before {
+            content: '✓';
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(34,197,94,0.15);
+            color: var(--green-500);
+            font-size: 11px;
+            font-weight: 900;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .bullet-list {
+            list-style: none;
+            padding: 0;
+        }
+        .bullet-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 8px 0;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .bullet-list li .bullet {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--red-600);
+            flex-shrink: 0;
+            margin-top: 6px;
+        }
+
+        /* ── Navigation ──────────────────────────── */
+        .nav-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 56px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+            z-index: 100;
+        }
+        .nav-info {
+            font-size: 12px;
+            color: var(--slate-400);
+            font-weight: 500;
+        }
+        .nav-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nav-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .nav-btn:hover {
+            background: rgba(185,28,28,0.2);
+            border-color: rgba(185,28,28,0.3);
+        }
+        .nav-counter {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--slate-400);
+            min-width: 60px;
+            text-align: center;
+        }
+
+        /* ── Progress bar ─────────────────────────── */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--red-600), #ef4444);
+            transition: width 0.4s ease;
+            z-index: 101;
+        }
+
+        /* ── Slide-specific content ───────────────── */
+        .content-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Cover logo */
+        .cover-logo {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--red-600), var(--red-800));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: 900;
+            margin-bottom: 28px;
+            box-shadow: 0 8px 32px rgba(185,28,28,0.4);
+            position: relative;
+        }
+        .cover-logo::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 24px;
+            border: 2px solid rgba(185,28,28,0.3);
+        }
+
+        /* Architecture diagram */
+        .arch-box {
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 13px;
+            text-align: center;
+            border: 1px solid;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        /* Stat block */
+        .stat-block {
+            text-align: center;
+            padding: 20px;
+        }
+        .stat-block .stat-value {
+            font-size: 36px;
+            font-weight: 900;
+            color: #fca5a5;
+            margin-bottom: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .bg-light .stat-block .stat-value { color: var(--red-600); }
+        .stat-block .stat-label {
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0.5;
+        }
+
+        /* ── Animations ──────────────────────────── */
+        .slide.active .anim-up {
+            animation: animUp 0.6s ease forwards;
+        }
+        .slide.active .anim-up-d1 { animation-delay: 0.1s; }
+        .slide.active .anim-up-d2 { animation-delay: 0.2s; }
+        .slide.active .anim-up-d3 { animation-delay: 0.3s; }
+        .slide.active .anim-up-d4 { animation-delay: 0.4s; }
+        .slide.active .anim-up-d5 { animation-delay: 0.5s; }
+        .slide.active .anim-up-d6 { animation-delay: 0.6s; }
+
+        .anim-up {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes animUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ── Responsive (for projector) ──────────── */
+        @media (max-width: 1024px) {
+            .slide { padding: 40px 40px; }
+            .card-grid.grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .two-col { grid-template-columns: 1fr; gap: 24px; }
+            .pipeline { flex-direction: column; }
+            .pipeline-arrow { transform: rotate(90deg); }
+        }
+
+        /* ── Comparison highlight ─────────────────── */
+        .vs-container {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 24px;
+            align-items: stretch;
+            max-width: 900px;
+            width: 100%;
+        }
+        .vs-card {
+            border-radius: 16px;
+            padding: 28px;
+            border: 1px solid;
+        }
+        .vs-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 800;
+            opacity: 0.3;
+        }
+
+        /* ── Code-like block ──────────────────────── */
+        .code-block {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 20px 24px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--slate-300);
+            max-width: 500px;
+        }
+        .code-block .keyword { color: #c084fc; }
+        .code-block .string { color: #86efac; }
+        .code-block .comment { color: var(--slate-500); font-style: italic; }
+        .code-block .func { color: #7dd3fc; }
+
+        /* ── Slide align helpers ──────────────────── */
+        .align-left {
+            align-items: flex-start;
+            text-align: left;
+        }
+        .align-left .slide-title,
+        .align-left .section-title {
+            text-align: left;
+        }
+
+        /* ── Icon sizes ──────────────────────────── */
+        .icon-sm { font-size: 18px; }
+        .icon-md { font-size: 24px; }
+        .icon-lg { font-size: 32px; }
+
+        /* Database schema */
+        .schema-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .schema-card h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Inter', sans-serif;
+        }
+        .schema-field {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 11px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .schema-field .field-name { color: #7dd3fc; }
+        .schema-field .field-type { color: var(--slate-400); font-size: 10px; }
+
+        .bg-light .schema-card {
+            background: #fff;
+            border-color: var(--slate-200);
+        }
+        .bg-light .schema-field {
+            border-bottom-color: var(--slate-100);
+        }
+
+        /* ── Feature number ──────────────────────── */
+        .feature-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 48px;
+            font-weight: 900;
+            opacity: 0.08;
+            position: absolute;
+            top: 12px;
+            right: 20px;
+        }
+
+        /* Cover slide metadata */
+        .cover-meta {
+            display: flex;
+            gap: 32px;
+            margin-top: 32px;
+        }
+        .cover-meta-item {
+            text-align: center;
+        }
+        .cover-meta-item .label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            opacity: 0.4;
+            margin-bottom: 4px;
+        }
+        .cover-meta-item .value {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .fullscreen-btn {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 102;
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            opacity: 0.5;
+        }
+        .fullscreen-btn:hover {
+            opacity: 1;
+            background: rgba(185,28,28,0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress"></div>
+<button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen (F)">⛶</button>
+
+<div class="presentation" id="presentation">
+
+    <!-- ═══════════════ SLIDE 1: COVER ═══════════════ -->
+    <div class="slide bg-dark active" data-slide="0">
+        <div class="bg-circles">
+            <div class="circle c1"></div>
+            <div class="circle c2"></div>
+        </div>
+        <div class="content-wrapper">
+            <div class="cover-logo anim-up">A</div>
+            <div class="slide-badge badge-red anim-up anim-up-d1">Mata Kuliah Kecerdasan Buatan</div>
+            <h1 class="slide-title anim-up anim-up-d2" style="font-size: clamp(32px, 4vw, 52px);">
+                <span class="text-red">Arsy</span> — Chatbot Akademik<br>Berbasis RAG
+            </h1>
+            <p class="slide-subtitle anim-up anim-up-d3">
+                Asisten Digital Student Service Center (SSC)<br>
+                Telkom University Surabaya
+            </p>
+            <div class="cover-meta anim-up anim-up-d4">
+                <div class="cover-meta-item">
+                    <div class="label">Disusun Oleh</div>
+                    <div class="value">Ahmad Nunu Gustama</div>
+                </div>
+                <div class="cover-meta-item">
+                    <div class="label">NIM</div>
+                    <div class="value">1204230051</div>
+                </div>
+                <div class="cover-meta-item">
+                    <div class="label">Program Studi</div>
+                    <div class="value">Sistem Informasi</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 2: LATAR BELAKANG ═══════════════ -->
+    <div class="slide bg-light" data-slide="1">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Pendahuluan</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Latar Belakang</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:32px">
+                Student Service Center (SSC) TUS menghadapi keterbatasan layanan yang menghambat akses informasi akademik mahasiswa.
+            </p>
+            <div class="card-grid grid-2 anim-up anim-up-d3" style="max-width:900px;">
+                <div class="card" style="position:relative; overflow:hidden;">
+                    <div class="feature-num">01</div>
+                    <div class="card-icon" style="background: #fef2f2;">⏰</div>
+                    <h3 style="color: var(--red-600);">Terbatas Waktu & Lokasi</h3>
+                    <p>Layanan SSC hanya buka <strong>Senin–Jumat, 08.00–16.00 WIB</strong> dan hanya onsite. Mahasiswa harus datang langsung ke kampus TUS.</p>
+                </div>
+                <div class="card" style="position:relative; overflow:hidden;">
+                    <div class="feature-num">02</div>
+                    <div class="card-icon" style="background: #f0f9ff;">🤖</div>
+                    <h3 style="color: var(--blue-500);">Chatbot WA Kurang Fleksibel</h3>
+                    <p>Chatbot WhatsApp yang ada mengharuskan pertanyaan <strong>exact match</strong>, sehingga banyak pertanyaan mahasiswa yang tidak terjawab.</p>
+                </div>
+                <div class="card" style="position:relative; overflow:hidden;">
+                    <div class="feature-num">03</div>
+                    <div class="card-icon" style="background: #fffbeb;">📝</div>
+                    <h3 style="color: var(--amber-500);">Update Informasi Sulit</h3>
+                    <p>Pengumuman baru memerlukan <strong>penyesuaian jawaban chatbot</strong> yang sulit dilakukan oleh staf karena butuh development.</p>
+                </div>
+                <div class="card" style="position:relative; overflow:hidden;">
+                    <div class="feature-num">04</div>
+                    <div class="card-icon" style="background: #f0fdf4;">💡</div>
+                    <h3 style="color: #16a34a;">Solusi Dibutuhkan</h3>
+                    <p>Diperlukan chatbot yang <strong>cerdas, fleksibel,</strong> dan <strong>mudah dikelola</strong> staf tanpa kemampuan teknis pemrograman.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 3: RUMUSAN MASALAH ═══════════════ -->
+    <div class="slide bg-dark" data-slide="2">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c3"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-amber anim-up">Fokus Penelitian</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Rumusan Masalah</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:36px">
+                Tiga pertanyaan utama yang menjadi fokus pengembangan sistem
+            </p>
+
+            <div class="problem-card anim-up anim-up-d3">
+                <div class="problem-num">1</div>
+                <div>
+                    <h4>Konsep Solusi</h4>
+                    <p>Bagaimana konsep solusi yang ditawarkan untuk permasalahan di atas?</p>
+                </div>
+            </div>
+            <div class="problem-card anim-up anim-up-d4">
+                <div class="problem-num">2</div>
+                <div>
+                    <h4>Teknis Pengembangan</h4>
+                    <p>Bagaimana teknis pengembangan dari usulan solusi tersebut?</p>
+                </div>
+            </div>
+            <div class="problem-card anim-up anim-up-d5">
+                <div class="problem-num">3</div>
+                <div>
+                    <h4>Kesiapan Penerapan</h4>
+                    <p>Bagaimana kesiapan penerapan dari sistem secara pemodelan?</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 4: RM1 — KONSEP SOLUSI ═══════════════ -->
+    <div class="slide bg-red" data-slide="3">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-white anim-up">Rumusan Masalah 1</div>
+            <h2 class="slide-title anim-up anim-up-d1" style="font-size: clamp(32px, 4vw, 48px);">
+                Konsep Solusi<br>yang Ditawarkan
+            </h2>
+            <p class="slide-subtitle anim-up anim-up-d2" style="opacity:0.8;">
+                Chatbot berbasis Retrieval-Augmented Generation (RAG)<br>
+                yang menjawab pertanyaan dari dokumen resmi SSC
+            </p>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 5: ARSY OVERVIEW ═══════════════ -->
+    <div class="slide bg-light" data-slide="4">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Konsep Solusi</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Apa itu <span class="highlight">Arsy</span>?</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:36px">
+                Asisten digital SSC yang menggabungkan pencarian semantik dengan kecerdasan buatan generatif
+            </p>
+            <div class="vs-container anim-up anim-up-d3">
+                <div class="vs-card" style="background: #fef2f2; border-color: #fecaca;">
+                    <h3 style="font-size:15px; font-weight:800; color: var(--red-600); margin-bottom:16px;">❌ Masalah Sebelumnya</h3>
+                    <ul style="list-style:none; padding:0; font-size:13px; color: var(--slate-600); line-height:2;">
+                        <li>• Layanan hanya jam kantor</li>
+                        <li>• Harus datang onsite</li>
+                        <li>• Chatbot WA: exact match</li>
+                        <li>• Update info butuh developer</li>
+                        <li>• Banyak pertanyaan tak terjawab</li>
+                    </ul>
+                </div>
+                <div class="vs-divider" style="color: var(--slate-400);">→</div>
+                <div class="vs-card" style="background: #f0fdf4; border-color: #bbf7d0;">
+                    <h3 style="font-size:15px; font-weight:800; color: #16a34a; margin-bottom:16px;">✓ Solusi Arsy</h3>
+                    <ul style="list-style:none; padding:0; font-size:13px; color: var(--slate-600); line-height:2;">
+                        <li>• Layanan <strong>24/7</strong> online</li>
+                        <li>• Akses dari <strong>browser</strong> mana saja</li>
+                        <li>• <strong>Semantic search</strong> (RAG)</li>
+                        <li>• Admin panel <strong>tanpa coding</strong></li>
+                        <li>• Tiket otomatis jika tak terjawab</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 6: APA ITU RAG ═══════════════ -->
+    <div class="slide bg-dark" data-slide="5">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c2"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-blue anim-up">Konsep Inti</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Retrieval-Augmented Generation</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:40px;">
+                Menggabungkan pencarian dokumen (retrieval) dengan AI generatif untuk jawaban yang akurat dan terverifikasi
+            </p>
+            <div class="pipeline anim-up anim-up-d3">
+                <div class="pipeline-step">
+                    <div class="pipeline-icon" style="background: rgba(185,28,28,0.15); border: 2px solid rgba(185,28,28,0.3);">❓</div>
+                    <h4>User Query</h4>
+                    <p>Mahasiswa bertanya dalam bahasa alami</p>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-step">
+                    <div class="pipeline-icon" style="background: rgba(147,51,234,0.15); border: 2px solid rgba(147,51,234,0.3);">🔢</div>
+                    <h4>Embedding</h4>
+                    <p>Diubah menjadi vector 768 dimensi</p>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-step">
+                    <div class="pipeline-icon" style="background: rgba(2,132,199,0.15); border: 2px solid rgba(2,132,199,0.3);">🔍</div>
+                    <h4>Retrieval</h4>
+                    <p>Cari dokumen paling relevan secara semantik</p>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-step">
+                    <div class="pipeline-icon" style="background: rgba(34,197,94,0.15); border: 2px solid rgba(34,197,94,0.3);">✨</div>
+                    <h4>Generation</h4>
+                    <p>AI menjawab berdasarkan konteks dokumen</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 7: FITUR UTAMA ═══════════════ -->
+    <div class="slide bg-light" data-slide="6">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Fitur Sistem</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Fitur Utama <span class="highlight">Arsy</span></h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:32px">
+                Dirancang untuk memenuhi kebutuhan mahasiswa dan kemudahan staf SSC
+            </p>
+            <div class="card-grid grid-3 anim-up anim-up-d3" style="max-width:1000px;">
+                <div class="card">
+                    <div class="card-icon" style="background: #fef2f2;">🔍</div>
+                    <h3 style="color:var(--red-600)">Semantic Search</h3>
+                    <p>Pencarian berbasis makna menggunakan vector embedding, bukan keyword exact match</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon" style="background: #f0f9ff;">📄</div>
+                    <h3 style="color:var(--blue-500)">Upload Dokumen</h3>
+                    <p>Admin upload PDF/teks, otomatis di-chunk dan di-embed tanpa perlu coding</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon" style="background: #f0fdf4;">💬</div>
+                    <h3 style="color:#16a34a">Chat Interaktif</h3>
+                    <p>Widget chat real-time dengan riwayat percakapan dan sumber referensi</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon" style="background: #fffbeb;">🎫</div>
+                    <h3 style="color:var(--amber-500)">Tiket Otomatis</h3>
+                    <p>Jika tidak bisa dijawab, tiket dibuat otomatis dan staf dihubungi via WhatsApp</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon" style="background: #fdf4ff;">⚙️</div>
+                    <h3 style="color:var(--purple-500)">Admin Panel</h3>
+                    <p>Dashboard lengkap: kelola dokumen, histori chat, tiket, dan pengaturan bot</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon" style="background: var(--slate-50);">📎</div>
+                    <h3 style="color:var(--slate-700)">Sumber Dokumen</h3>
+                    <p>Pengguna dapat melihat dan mengunduh sumber dokumen dari jawaban chatbot</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 8: RM2 — TEKNIS PENGEMBANGAN ═══════════════ -->
+    <div class="slide bg-red" data-slide="7">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-white anim-up">Rumusan Masalah 2</div>
+            <h2 class="slide-title anim-up anim-up-d1" style="font-size: clamp(32px, 4vw, 48px);">
+                Teknis Pengembangan<br>Sistem
+            </h2>
+            <p class="slide-subtitle anim-up anim-up-d2" style="opacity:0.8;">
+                Stack teknologi, arsitektur, dan implementasi detail<br>
+                dari chatbot Arsy
+            </p>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 9: TECH STACK ═══════════════ -->
+    <div class="slide bg-dark" data-slide="8">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c2"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-blue anim-up">Teknis</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Technology Stack</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom: 36px;">
+                Kombinasi teknologi modern untuk performa dan skalabilitas
+            </p>
+            <div class="card-grid grid-3 anim-up anim-up-d3" style="max-width:1000px;">
+                <div class="card" style="text-align:center;">
+                    <div style="font-size:36px; margin-bottom:12px;">⚛️</div>
+                    <h3>Frontend</h3>
+                    <p style="opacity:1; color:#7dd3fc; font-family:'JetBrains Mono',monospace; font-size:12px; margin-top:8px;">React 19 + Vite 8</p>
+                    <p style="margin-top:8px">Single Page Application dengan komponen modular dan responsive design</p>
+                </div>
+                <div class="card" style="text-align:center;">
+                    <div style="font-size:36px; margin-bottom:12px;">🗄️</div>
+                    <h3>Backend & Database</h3>
+                    <p style="opacity:1; color:#86efac; font-family:'JetBrains Mono',monospace; font-size:12px; margin-top:8px;">Supabase (PostgreSQL + pgvector)</p>
+                    <p style="margin-top:8px">Database dengan ekstensi vector untuk similarity search dan file storage</p>
+                </div>
+                <div class="card" style="text-align:center;">
+                    <div style="font-size:36px; margin-bottom:12px;">🧠</div>
+                    <h3>AI / LLM</h3>
+                    <p style="opacity:1; color:#c4b5fd; font-family:'JetBrains Mono',monospace; font-size:12px; margin-top:8px;">Google Gemini API</p>
+                    <p style="margin-top:8px">Embedding (gemini-embedding-001) + Chat (gemini-2.5-flash) untuk RAG pipeline</p>
+                </div>
+            </div>
+            <div class="anim-up anim-up-d4" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:28px; max-width:800px;">
+                <span class="tech-tag" style="background:rgba(125,211,252,0.1); color:#7dd3fc; border-color:rgba(125,211,252,0.2);">JavaScript ES6+</span>
+                <span class="tech-tag" style="background:rgba(134,239,172,0.1); color:#86efac; border-color:rgba(134,239,172,0.2);">Supabase RPC</span>
+                <span class="tech-tag" style="background:rgba(196,181,253,0.1); color:#c4b5fd; border-color:rgba(196,181,253,0.2);">Vector Embedding 768D</span>
+                <span class="tech-tag" style="background:rgba(252,165,165,0.1); color:#fca5a5; border-color:rgba(252,165,165,0.2);">PDF.js</span>
+                <span class="tech-tag" style="background:rgba(253,224,71,0.1); color:#fcd34d; border-color:rgba(253,224,71,0.2);">Cosine Similarity</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 10: ARSITEKTUR SISTEM ═══════════════ -->
+    <div class="slide bg-light" data-slide="9">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Teknis</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Arsitektur Sistem</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:36px">
+                Alur data dari input pengguna hingga jawaban AI
+            </p>
+            <div class="anim-up anim-up-d3 full-width" style="max-width:900px;">
+                <table class="slide-table" style="border: 1px solid var(--slate-200); border-radius:12px; overflow:hidden;">
+                    <thead>
+                        <tr>
+                            <th style="width:25%;">Komponen</th>
+                            <th style="width:30%;">Teknologi</th>
+                            <th>Fungsi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight:700;">Chat Interface</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">React + ChatWidget</code></td>
+                            <td>Widget chat interaktif, form identitas mahasiswa, rendering pesan dengan markdown</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:700;">Embedding Engine</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">gemini-embedding-001</code></td>
+                            <td>Mengubah teks menjadi vector 768 dimensi untuk pencarian semantik</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:700;">Vector Database</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">Supabase + pgvector</code></td>
+                            <td>Menyimpan embedding dokumen dan melakukan similarity search via RPC</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:700;">LLM Generator</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">gemini-2.5-flash</code></td>
+                            <td>Menghasilkan jawaban berdasarkan konteks dokumen yang ditemukan (RAG)</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:700;">Document Processor</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">PDF.js + Chunking</code></td>
+                            <td>Ekstraksi teks dari PDF, chunking (800 char, overlap 100), lalu embedding per chunk</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:700;">Ticket System</td>
+                            <td><code style="font-family:'JetBrains Mono',monospace; font-size:11px; background:var(--slate-100); padding:2px 6px; border-radius:4px;">Supabase + Auto-detect</code></td>
+                            <td>Deteksi out-of-scope otomatis, buat tiket, notifikasi staf SSC</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 11: RAG PIPELINE DETAIL ═══════════════ -->
+    <div class="slide bg-dark" data-slide="10">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c3"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-purple anim-up">Teknis</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">RAG Pipeline — Detail Implementasi</h2>
+            <div class="two-col anim-up anim-up-d2" style="margin-top:32px;">
+                <div>
+                    <h3 style="font-size:16px; font-weight:700; margin-bottom:20px; color:#c4b5fd;">📥 Fase Indexing (Upload)</h3>
+                    <ul class="bullet-list">
+                        <li><span class="bullet"></span>Admin upload PDF via Admin Panel</li>
+                        <li><span class="bullet"></span>PDF.js ekstraksi teks dari halaman</li>
+                        <li><span class="bullet"></span>Teks dipecah menjadi chunks (maks 800 char, overlap 100)</li>
+                        <li><span class="bullet"></span>Setiap chunk di-embed → vector 768 dimensi</li>
+                        <li><span class="bullet"></span>Vector + metadata disimpan di Supabase</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 style="font-size:16px; font-weight:700; margin-bottom:20px; color:#7dd3fc;">💬 Fase Query (Tanya)</h3>
+                    <ul class="bullet-list">
+                        <li><span class="bullet" style="background:var(--blue-500);"></span>Pertanyaan user di-embed → vector query</li>
+                        <li><span class="bullet" style="background:var(--blue-500);"></span>Cosine similarity dengan seluruh chunk</li>
+                        <li><span class="bullet" style="background:var(--blue-500);"></span>Top-4 chunk paling relevan diambil</li>
+                        <li><span class="bullet" style="background:var(--blue-500);"></span>Chunk + histori chat → prompt ke Gemini</li>
+                        <li><span class="bullet" style="background:var(--blue-500);"></span>Jawaban + sumber dokumen ditampilkan</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="anim-up anim-up-d3" style="margin-top:28px; display:flex; gap:16px;">
+                <div style="background:rgba(185,28,28,0.1); border:1px solid rgba(185,28,28,0.2); border-radius:10px; padding:14px 20px; text-align:center;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:900; color:#fca5a5;">768</div>
+                    <div style="font-size:10px; opacity:0.5; margin-top:2px;">Dimensi Vector</div>
+                </div>
+                <div style="background:rgba(2,132,199,0.1); border:1px solid rgba(2,132,199,0.2); border-radius:10px; padding:14px 20px; text-align:center;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:900; color:#7dd3fc;">800</div>
+                    <div style="font-size:10px; opacity:0.5; margin-top:2px;">Maks Chunk Size</div>
+                </div>
+                <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.2); border-radius:10px; padding:14px 20px; text-align:center;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:900; color:#86efac;">100</div>
+                    <div style="font-size:10px; opacity:0.5; margin-top:2px;">Overlap Size</div>
+                </div>
+                <div style="background:rgba(147,51,234,0.1); border:1px solid rgba(147,51,234,0.2); border-radius:10px; padding:14px 20px; text-align:center;">
+                    <div style="font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:900; color:#c4b5fd;">0.2</div>
+                    <div style="font-size:10px; opacity:0.5; margin-top:2px;">Match Threshold</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 12: DATABASE SCHEMA ═══════════════ -->
+    <div class="slide bg-light" data-slide="11">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-blue anim-up">Teknis</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Database Schema</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:32px;">
+                Struktur database di Supabase (PostgreSQL + pgvector)
+            </p>
+            <div class="card-grid grid-3 anim-up anim-up-d3" style="max-width:1000px;">
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:var(--red-600);">📄 documents</h4>
+                    <div class="schema-field"><span class="field-name" style="color:var(--red-600);">id</span><span class="field-type" style="color:var(--slate-400);">uuid (PK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--red-600);">content</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--red-600);">metadata</span><span class="field-type" style="color:var(--slate-400);">jsonb</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--red-600);">embedding</span><span class="field-type" style="color:var(--slate-400);">vector(768)</span></div>
+                </div>
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:var(--blue-500);">💬 chat_sessions</h4>
+                    <div class="schema-field"><span class="field-name" style="color:var(--blue-500);">id</span><span class="field-type" style="color:var(--slate-400);">uuid (PK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--blue-500);">name</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--blue-500);">nim</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--blue-500);">prodi</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--blue-500);">created_at</span><span class="field-type" style="color:var(--slate-400);">timestamp</span></div>
+                </div>
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:#16a34a;">💬 chat_messages</h4>
+                    <div class="schema-field"><span class="field-name" style="color:#16a34a;">id</span><span class="field-type" style="color:var(--slate-400);">uuid (PK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:#16a34a;">session_id</span><span class="field-type" style="color:var(--slate-400);">uuid (FK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:#16a34a;">role</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:#16a34a;">content</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:#16a34a;">sources</span><span class="field-type" style="color:var(--slate-400);">jsonb</span></div>
+                </div>
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:var(--amber-500);">🎫 tickets</h4>
+                    <div class="schema-field"><span class="field-name" style="color:var(--amber-500);">id</span><span class="field-type" style="color:var(--slate-400);">uuid (PK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--amber-500);">ticket_no</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--amber-500);">name, nim, prodi</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--amber-500);">phone</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--amber-500);">status</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                </div>
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:var(--purple-500);">⚙️ bot_settings</h4>
+                    <div class="schema-field"><span class="field-name" style="color:var(--purple-500);">system_prompt</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--purple-500);">welcome_message</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--purple-500);">out_of_scope_msg</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--purple-500);">office_hours</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                </div>
+                <div class="schema-card" style="background:#fff; border: 1px solid var(--slate-200);">
+                    <h4 style="color:var(--slate-600);">🔒 admin_auth</h4>
+                    <div class="schema-field"><span class="field-name" style="color:var(--slate-600);">id</span><span class="field-type" style="color:var(--slate-400);">int (PK)</span></div>
+                    <div class="schema-field"><span class="field-name" style="color:var(--slate-600);">password</span><span class="field-type" style="color:var(--slate-400);">text</span></div>
+                    <div style="margin-top:12px;font-size:11px;opacity:0.5;font-style:italic;">Autentikasi admin panel</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 13: RM3 — KESIAPAN PENERAPAN ═══════════════ -->
+    <div class="slide bg-red" data-slide="12">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-white anim-up">Rumusan Masalah 3</div>
+            <h2 class="slide-title anim-up anim-up-d1" style="font-size: clamp(32px, 4vw, 48px);">
+                Kesiapan Penerapan<br>Sistem
+            </h2>
+            <p class="slide-subtitle anim-up anim-up-d2" style="opacity:0.8;">
+                Pemodelan sistem, alur pengguna, dan kesiapan deployment<br>
+                untuk lingkungan SSC Telkom University Surabaya
+            </p>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 14: USE CASE ═══════════════ -->
+    <div class="slide bg-light" data-slide="13">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-green anim-up">Kesiapan Penerapan</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Aktor & Use Case</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:32px">
+                Dua aktor utama dengan peran yang berbeda dalam sistem
+            </p>
+            <div class="two-col anim-up anim-up-d3" style="max-width:1000px;">
+                <div class="card" style="padding:32px;">
+                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+                        <div style="width:48px; height:48px; border-radius:50%; background:#f0f9ff; display:flex; align-items:center; justify-content:center; font-size:24px;">🎓</div>
+                        <div>
+                            <h3 style="font-size:18px; margin-bottom:2px; color:var(--blue-500);">Mahasiswa</h3>
+                            <p style="font-size:12px; opacity:0.5; margin:0;">End User</p>
+                        </div>
+                    </div>
+                    <ul class="check-list">
+                        <li>Mengisi data diri (nama, NIM, prodi, WA)</li>
+                        <li>Bertanya seputar akademik via chat</li>
+                        <li>Menerima jawaban + sumber dokumen</li>
+                        <li>Download dokumen referensi (PDF)</li>
+                        <li>Menerima tiket bantuan jika perlu</li>
+                    </ul>
+                </div>
+                <div class="card" style="padding:32px;">
+                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+                        <div style="width:48px; height:48px; border-radius:50%; background:#fef2f2; display:flex; align-items:center; justify-content:center; font-size:24px;">👤</div>
+                        <div>
+                            <h3 style="font-size:18px; margin-bottom:2px; color:var(--red-600);">Staf SSC</h3>
+                            <p style="font-size:12px; opacity:0.5; margin:0;">Admin</p>
+                        </div>
+                    </div>
+                    <ul class="check-list">
+                        <li>Login ke Admin Panel</li>
+                        <li>Upload/update/hapus dokumen knowledge</li>
+                        <li>Monitor histori chat mahasiswa</li>
+                        <li>Kelola tiket bantuan (pending/resolved)</li>
+                        <li>Konfigurasi prompt dan pesan bot</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 15: ALUR PENGGUNA ═══════════════ -->
+    <div class="slide bg-dark" data-slide="14">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c2"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-green anim-up">Kesiapan Penerapan</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Alur Sistem (Activity Flow)</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:32px">
+                Alur interaksi mahasiswa dengan chatbot Arsy
+            </p>
+            <div class="anim-up anim-up-d3" style="display:flex; align-items:flex-start; gap:40px; max-width:1000px; width:100%;">
+                <!-- Flow Mahasiswa -->
+                <div class="flow-container" style="flex:1;">
+                    <div style="font-size:12px; font-weight:700; color:#fca5a5; letter-spacing:1px; margin-bottom:8px;">🎓 ALUR MAHASISWA</div>
+                    <div class="flow-box" style="background:rgba(2,132,199,0.1); border-color:rgba(2,132,199,0.3); color:#7dd3fc;">Buka website Arsy</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(147,51,234,0.1); border-color:rgba(147,51,234,0.3); color:#c4b5fd;">Isi data diri (nama, NIM, prodi, WA)</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(185,28,28,0.1); border-color:rgba(185,28,28,0.3); color:#fca5a5;">Ketik pertanyaan akademik</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.3); color:#86efac;">RAG Pipeline → Jawaban + Sumber</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div style="display:flex; gap:12px; width:100%; max-width:380px;">
+                        <div class="flow-box" style="background:rgba(34,197,94,0.15); border-color:rgba(34,197,94,0.3); color:#86efac; font-size:11px; flex:1;">✓ Terjawab<br><span style="opacity:0.6;">Tampilkan jawaban</span></div>
+                        <div class="flow-box" style="background:rgba(217,119,6,0.15); border-color:rgba(217,119,6,0.3); color:#fcd34d; font-size:11px; flex:1;">⚠ Tidak terjawab<br><span style="opacity:0.6;">Buat tiket otomatis</span></div>
+                    </div>
+                </div>
+                <!-- Flow Admin -->
+                <div class="flow-container" style="flex:1;">
+                    <div style="font-size:12px; font-weight:700; color:#fca5a5; letter-spacing:1px; margin-bottom:8px;">👤 ALUR ADMIN SSC</div>
+                    <div class="flow-box" style="background:rgba(185,28,28,0.1); border-color:rgba(185,28,28,0.3); color:#fca5a5;">Login Admin Panel</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(2,132,199,0.1); border-color:rgba(2,132,199,0.3); color:#7dd3fc;">Upload PDF / Teks dokumen</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(147,51,234,0.1); border-color:rgba(147,51,234,0.3); color:#c4b5fd;">Auto: Chunk → Embed → Store</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.3); color:#86efac;">Knowledge Base terupdate</div>
+                    <div class="flow-arrow-down">↓</div>
+                    <div class="flow-box" style="background:rgba(217,119,6,0.1); border-color:rgba(217,119,6,0.3); color:#fcd34d;">Kelola tiket & histori chat</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 16: KESIAPAN DEPLOYMENT ═══════════════ -->
+    <div class="slide bg-light" data-slide="15">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-green anim-up">Kesiapan Penerapan</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Kesiapan Penerapan</h2>
+            <p class="section-desc anim-up anim-up-d2 text-center" style="margin-bottom:36px;">
+                Evaluasi kesiapan sistem untuk deployment di lingkungan SSC TUS
+            </p>
+            <div class="card-grid grid-2 anim-up anim-up-d3" style="max-width:900px;">
+                <div class="card" style="position:relative;">
+                    <div class="card-icon" style="background:#f0fdf4;">✅</div>
+                    <h3 style="color:#16a34a;">Fungsionalitas Lengkap</h3>
+                    <p>Semua fitur utama telah terbangun: chat RAG, upload dokumen, tiket otomatis, admin panel, dan konfigurasi bot</p>
+                </div>
+                <div class="card" style="position:relative;">
+                    <div class="card-icon" style="background:#f0f9ff;">☁️</div>
+                    <h3 style="color:var(--blue-500);">Cloud-Ready</h3>
+                    <p>Backend di Supabase (managed service). Frontend bisa di-deploy ke Vercel/Netlify. Zero server maintenance.</p>
+                </div>
+                <div class="card" style="position:relative;">
+                    <div class="card-icon" style="background:#fffbeb;">👥</div>
+                    <h3 style="color:var(--amber-500);">User-Friendly Admin</h3>
+                    <p>Staf SSC dapat update knowledge base tanpa kemampuan programming — cukup upload PDF dan beri judul</p>
+                </div>
+                <div class="card" style="position:relative;">
+                    <div class="card-icon" style="background:#fdf4ff;">📊</div>
+                    <h3 style="color:var(--purple-500);">Monitoring & Analitik</h3>
+                    <p>Dashboard menampilkan statistik sesi, tiket pending, dan histori chat untuk evaluasi layanan SSC</p>
+                </div>
+            </div>
+            <div class="anim-up anim-up-d4" style="margin-top:28px; display:flex; gap:32px; max-width:900px; justify-content:center;">
+                <div class="stat-block">
+                    <div class="stat-value">6</div>
+                    <div class="stat-label">Tabel Database</div>
+                </div>
+                <div class="stat-block">
+                    <div class="stat-value">24/7</div>
+                    <div class="stat-label">Uptime Layanan</div>
+                </div>
+                <div class="stat-block">
+                    <div class="stat-value">&lt;3s</div>
+                    <div class="stat-label">Response Time</div>
+                </div>
+                <div class="stat-block">
+                    <div class="stat-value">0</div>
+                    <div class="stat-label">Server Maintenance</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 17: DEMO ═══════════════ -->
+    <div class="slide bg-dark" data-slide="16">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c2"></div></div>
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Live Demo</div>
+            <h2 class="slide-title anim-up anim-up-d1" style="font-size: clamp(32px, 4vw, 48px);">
+                🖥️ Demo Aplikasi
+            </h2>
+            <p class="slide-subtitle anim-up anim-up-d2" style="margin-bottom:40px;">
+                Demonstrasi langsung fitur-fitur Arsy
+            </p>
+            <div class="card-grid grid-3 anim-up anim-up-d3" style="max-width:900px;">
+                <div class="card" style="text-align:center; padding:32px 20px;">
+                    <div style="font-size:36px; margin-bottom:12px;">💬</div>
+                    <h3>Chat RAG</h3>
+                    <p>Tanya jawab akademik dengan jawaban dari dokumen SSC</p>
+                </div>
+                <div class="card" style="text-align:center; padding:32px 20px;">
+                    <div style="font-size:36px; margin-bottom:12px;">📄</div>
+                    <h3>Upload Dokumen</h3>
+                    <p>Upload PDF dan lihat proses chunking + embedding</p>
+                </div>
+                <div class="card" style="text-align:center; padding:32px 20px;">
+                    <div style="font-size:36px; margin-bottom:12px;">🎫</div>
+                    <h3>Tiket & Admin</h3>
+                    <p>Dashboard admin, kelola tiket, dan histori chat</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 18: KESIMPULAN ═══════════════ -->
+    <div class="slide bg-light" data-slide="17">
+        <div class="content-wrapper">
+            <div class="slide-badge badge-red anim-up">Penutup</div>
+            <h2 class="section-title anim-up anim-up-d1 text-center">Kesimpulan</h2>
+            <div class="anim-up anim-up-d2 full-width" style="max-width:850px; margin-top:24px;">
+                <div class="problem-card" style="background:rgba(185,28,28,0.04); border-color:rgba(185,28,28,0.15);">
+                    <div class="problem-num" style="background:rgba(185,28,28,0.1); color:var(--red-600);">1</div>
+                    <div>
+                        <h4 style="color:var(--red-600); margin-bottom:6px;">Konsep Solusi</h4>
+                        <p style="color:var(--slate-600); opacity:1; font-size:13px; line-height:1.7;">Arsy menggunakan arsitektur <strong>Retrieval-Augmented Generation (RAG)</strong> yang menggabungkan pencarian semantik berbasis vector embedding dengan LLM Gemini, sehingga jawaban selalu berdasarkan dokumen resmi SSC — bukan hasil hallucination AI.</p>
+                    </div>
+                </div>
+                <div class="problem-card" style="background:rgba(2,132,199,0.04); border-color:rgba(2,132,199,0.15);">
+                    <div class="problem-num" style="background:rgba(2,132,199,0.1); color:var(--blue-500);">2</div>
+                    <div>
+                        <h4 style="color:var(--blue-500); margin-bottom:6px;">Teknis Pengembangan</h4>
+                        <p style="color:var(--slate-600); opacity:1; font-size:13px; line-height:1.7;">Dibangun dengan <strong>React + Vite</strong> (frontend), <strong>Supabase + pgvector</strong> (database & vector search), dan <strong>Google Gemini API</strong> (embedding & generation). Dokumen di-chunk, di-embed 768 dimensi, lalu dicari secara semantik via cosine similarity.</p>
+                    </div>
+                </div>
+                <div class="problem-card" style="background:rgba(34,197,94,0.04); border-color:rgba(34,197,94,0.15);">
+                    <div class="problem-num" style="background:rgba(34,197,94,0.1); color:#16a34a;">3</div>
+                    <div>
+                        <h4 style="color:#16a34a; margin-bottom:6px;">Kesiapan Penerapan</h4>
+                        <p style="color:var(--slate-600); opacity:1; font-size:13px; line-height:1.7;">Sistem siap diterapkan dengan <strong>admin panel tanpa coding</strong> untuk staf SSC, <strong>tiket otomatis</strong> untuk pertanyaan di luar cakupan, dan arsitektur <strong>cloud-ready</strong> (Supabase + Vercel) yang memungkinkan layanan 24/7 tanpa maintenance server.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SLIDE 19: TERIMA KASIH ═══════════════ -->
+    <div class="slide bg-gradient" data-slide="18">
+        <div class="bg-circles"><div class="circle c1"></div><div class="circle c2"></div></div>
+        <div class="content-wrapper">
+            <div class="cover-logo anim-up" style="width:72px; height:72px; font-size:32px;">A</div>
+            <h2 class="slide-title anim-up anim-up-d1" style="font-size:clamp(36px,5vw,56px); margin-bottom:20px;">
+                Terima Kasih
+            </h2>
+            <p class="slide-subtitle anim-up anim-up-d2" style="opacity:0.6; margin-bottom:40px;">
+                Sesi tanya jawab & diskusi
+            </p>
+            <div class="anim-up anim-up-d3" style="display:flex; gap:24px; flex-wrap:wrap; justify-content:center;">
+                <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:16px 28px; text-align:center;">
+                    <div style="font-size:10px; font-weight:700; letter-spacing:1px; opacity:0.4; margin-bottom:6px;">NAMA</div>
+                    <div style="font-weight:700; font-size:14px;">Ahmad Nunu Gustama</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:16px 28px; text-align:center;">
+                    <div style="font-size:10px; font-weight:700; letter-spacing:1px; opacity:0.4; margin-bottom:6px;">NIM</div>
+                    <div style="font-weight:700; font-size:14px;">1204230051</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:16px 28px; text-align:center;">
+                    <div style="font-size:10px; font-weight:700; letter-spacing:1px; opacity:0.4; margin-bottom:6px;">PRODI</div>
+                    <div style="font-weight:700; font-size:14px;">Sistem Informasi</div>
+                </div>
+            </div>
+            <div class="anim-up anim-up-d4" style="margin-top:40px; font-size:12px; opacity:0.3; font-weight:500;">
+                Telkom University Surabaya · 2026
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Navigation Bar -->
+<div class="nav-bar">
+    <div class="nav-info">
+        Arsy — Chatbot Akademik SSC · Tekan <kbd style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:11px;">←</kbd> <kbd style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:11px;">→</kbd> atau klik untuk navigasi
+    </div>
+    <div class="nav-controls">
+        <button class="nav-btn" onclick="prevSlide()">←</button>
+        <span class="nav-counter" id="counter">1 / 19</span>
+        <button class="nav-btn" onclick="nextSlide()">→</button>
+    </div>
+</div>
+
+<script>
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+    let currentSlide = 0;
+
+    function updateSlide(newIndex, direction = 'next') {
+        if (newIndex < 0 || newIndex >= totalSlides || newIndex === currentSlide) return;
+
+        const oldSlide = slides[currentSlide];
+        const newSlideEl = slides[newIndex];
+
+        // Remove all state classes
+        slides.forEach(s => {
+            s.classList.remove('active', 'prev');
+            s.style.transform = '';
+        });
+
+        // Set transition direction
+        if (direction === 'next') {
+            oldSlide.classList.add('prev');
+            newSlideEl.style.transform = 'translateX(60px)';
+        } else {
+            oldSlide.style.transform = 'translateX(60px)';
+            newSlideEl.style.transform = 'translateX(-60px)';
+        }
+
+        // Force reflow
+        void newSlideEl.offsetWidth;
+
+        // Activate new slide
+        newSlideEl.classList.add('active');
+        newSlideEl.style.transform = 'translateX(0)';
+
+        currentSlide = newIndex;
+        document.getElementById('counter').textContent = `${currentSlide + 1} / ${totalSlides}`;
+        document.getElementById('progress').style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+
+        // Reset animations
+        const animElements = newSlideEl.querySelectorAll('.anim-up');
+        animElements.forEach(el => {
+            el.style.animation = 'none';
+            void el.offsetWidth;
+            el.style.animation = '';
+        });
+    }
+
+    function nextSlide() { updateSlide(currentSlide + 1, 'next'); }
+    function prevSlide() { updateSlide(currentSlide - 1, 'prev'); }
+
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault();
+            nextSlide();
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            prevSlide();
+        }
+        if (e.key === 'Home') {
+            e.preventDefault();
+            updateSlide(0, 'prev');
+        }
+        if (e.key === 'End') {
+            e.preventDefault();
+            updateSlide(totalSlides - 1, 'next');
+        }
+        if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+        }
+    });
+
+    // Touch/swipe support
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+    document.addEventListener('touchend', (e) => {
+        const diff = touchStartX - e.changedTouches[0].clientX;
+        if (Math.abs(diff) > 50) {
+            if (diff > 0) nextSlide();
+            else prevSlide();
+        }
+    });
+
+    // Initialize progress
+    document.getElementById('progress').style.width = `${(1 / totalSlides) * 100}%`;
+</script>
+
+</body>
+</html>

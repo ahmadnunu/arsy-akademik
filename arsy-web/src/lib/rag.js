@@ -229,8 +229,11 @@ ATURAN PENTING:
 3. Jika pertanyaan BISA dijawab dari dokumen, jawab berdasarkan informasi di dokumen dengan jelas dan ramah.
 4. Kamu MEMILIKI kemampuan membuat tiket bantuan. Jika mahasiswa meminta tiket, jawab bahwa tiket sudah dibuatkan.
 5. Jawab dalam Bahasa Indonesia yang ramah dan profesional.
-6. JANGAN sertakan link download dalam jawabanmu karena link akan otomatis ditambahkan oleh sistem.
-7. Jika konten dokumen mengandung URL/link penting, sebutkan dalam jawabanmu.
+6. JANGAN sertakan link download PDF karena link akan otomatis ditambahkan oleh sistem.
+7. Jika konten dokumen mengandung URL/link penting (bukan link PDF download), sebutkan dalam jawabanmu.
+8. HANYA gunakan dokumen yang RELEVAN dengan pertanyaan mahasiswa. Jika ada beberapa dokumen dari sumber berbeda, HANYA jawab berdasarkan dokumen yang sesuai dengan topik pertanyaan. ABAIKAN dokumen yang tidak relevan.
+9. JANGAN memberikan jawaban yang kontradiktif. Jika kamu sudah menemukan informasi yang relevan, JANGAN menambahkan kalimat "Maaf saya belum memiliki informasi" atau sejenisnya.
+10. Berikan jawaban yang SINGKAT dan langsung ke inti. Tidak perlu mengulangi informasi yang sama.
 
 ${context ? `KONTEKS DOKUMEN:\n${context}\n\n---` : "CATATAN: Tidak ada dokumen relevan ditemukan. Buat tiket bantuan untuk pertanyaan ini."}
 ${historyText ? `\nPERCAKAPAN SEBELUMNYA:\n${historyText}\n\n---` : ""}
@@ -242,22 +245,36 @@ Jawaban Arsy:`;
     let answer = result.response.text();
 
     // === OTOMATIS TAMBAHKAN LINK DOWNLOAD & LINK TERKAIT ===
-    // Kumpulkan file download links (deduplikasi per judul)
+    // Hanya dari dokumen yang judul-nya DISEBUTKAN dalam jawaban AI
+    const answerLower = answer.toLowerCase();
+
+    // Kumpulkan file download links (hanya yang relevan + deduplikasi per judul)
     const downloadLinks = [];
     const seenTitles = new Set();
     for (const m of topMatches) {
         const meta = m.metadata || {};
-        if (meta.fileUrl && !seenTitles.has(m.title)) {
+        const titleLower = (m.title || "").toLowerCase();
+        // Cek apakah judul dokumen disebutkan dalam jawaban AI
+        const titleWords = titleLower.split(/\s+/).filter(w => w.length > 3);
+        const isMentioned = titleWords.length > 0 && titleWords.filter(w => answerLower.includes(w)).length >= Math.ceil(titleWords.length * 0.5);
+
+        if (meta.fileUrl && !seenTitles.has(m.title) && isMentioned) {
             seenTitles.add(m.title);
             downloadLinks.push({ title: m.title, url: meta.fileUrl });
         }
     }
 
-    // Kumpulkan semua link unik dari konten dokumen
+    // Kumpulkan link dari dokumen yang relevan saja
     const contentLinks = new Set();
     for (const m of topMatches) {
         const meta = m.metadata || {};
-        if (meta.links) meta.links.forEach(l => contentLinks.add(l));
+        const titleLower = (m.title || "").toLowerCase();
+        const titleWords = titleLower.split(/\s+/).filter(w => w.length > 3);
+        const isMentioned = titleWords.length > 0 && titleWords.filter(w => answerLower.includes(w)).length >= Math.ceil(titleWords.length * 0.5);
+
+        if (meta.links && isMentioned) {
+            meta.links.forEach(l => contentLinks.add(l));
+        }
     }
 
     // Tambahkan ke jawaban
@@ -274,17 +291,42 @@ Jawaban Arsy:`;
         }
     }
 
-    // Deduplikasi sources berdasarkan title, ambil similarity tertinggi
-    const sourceMap = new Map();
-    for (const m of topMatches) {
-        const title = m.title;
-        const sim = Math.round(m.similarity * 100);
-        const fileUrl = m.metadata?.fileUrl || null;
-        if (!sourceMap.has(title) || sourceMap.get(title).similarity < sim) {
-            sourceMap.set(title, { title, similarity: sim, fileUrl });
+    // Cek apakah jawaban bot adalah out-of-scope (tidak bisa menjawab)
+    const outOfScopeIndicators = [
+        settings.out_of_scope_msg?.toLowerCase(),
+        "belum memiliki informasi",
+        "tidak memiliki informasi",
+        "tidak dapat menjawab",
+        "tidak bisa menjawab",
+        "di luar cakupan",
+        "silakan hubungi",
+        "tiket bantuan",
+        "membuatkan tiket",
+    ].filter(Boolean);
+    const isOutOfScope = topMatches.length === 0 ||
+        outOfScopeIndicators.some(indicator => answerLower.includes(indicator.toLowerCase()));
+
+    // Hanya tampilkan sources jika bot menjawab berdasarkan dokumen (bukan out-of-scope)
+    let sources = [];
+    if (!isOutOfScope) {
+        // Deduplikasi sources berdasarkan title, ambil similarity tertinggi
+        // Hanya sertakan dokumen yang relevan (disebutkan dalam jawaban)
+        const sourceMap = new Map();
+        for (const m of topMatches) {
+            const title = m.title;
+            const sim = Math.round(m.similarity * 100);
+            const fileUrl = m.metadata?.fileUrl || null;
+            const titleLower = (title || "").toLowerCase();
+            const titleWords = titleLower.split(/\s+/).filter(w => w.length > 3);
+            const isMentioned = titleWords.length > 0 && titleWords.filter(w => answerLower.includes(w)).length >= Math.ceil(titleWords.length * 0.5);
+
+            if (isMentioned && (!sourceMap.has(title) || sourceMap.get(title).similarity < sim)) {
+                sourceMap.set(title, { title, similarity: sim, fileUrl });
+            }
         }
+        sources = [...sourceMap.values()];
     }
-    const sources = [...sourceMap.values()];
-    const needsTicket = topMatches.length === 0;
+
+    const needsTicket = topMatches.length === 0 || isOutOfScope;
     return { answer, sources, needsTicket };
 }
